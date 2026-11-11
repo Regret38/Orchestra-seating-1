@@ -3,9 +3,10 @@ import { computeCounts } from '../domain/counting';
 import type { CatalogIndex } from '../domain/labels';
 import type { LayoutData } from '../domain/types';
 import type { View } from '../domain/viewport';
-import { boundOverview, overviewPaper, zoomOverview, OVERVIEW_MAX_ZOOM } from '../domain/overviewView';
+import { boundOverview, overviewPaper, zoomOverview, overviewPoint, OVERVIEW_MAX_ZOOM } from '../domain/overviewView';
 import { getStaticStageArea, StaticStage } from './stage/StaticStage';
 import { Icon, Modal } from './ui';
+import { useOverviewOrientation } from '../hooks/useOverviewOrientation';
 
 type Point = { x: number; y: number };
 type Gesture = { view: View; center: Point; distance: number };
@@ -14,13 +15,16 @@ type Gesture = { view: View; center: Point; distance: number };
 export function StageOverview({ data, catalog, name, onClose }: {
   data: LayoutData; catalog: CatalogIndex; name: string; onClose(): void;
 }) {
+  const [initialLandscape, followDevice] = useOverviewOrientation();
+  const orientationRef = useRef(initialLandscape);
+  orientationRef.current = initialLandscape;
   const container = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ width: 320, height: 480 });
   const [footerHeight, setFooterHeight] = useState(48);
   const area = useMemo(() => getStaticStageArea(data, catalog), [data, catalog]);
   const paper = useMemo(() => overviewPaper(size, area.w / area.h, footerHeight), [size, area.w, area.h, footerHeight]);
-  const imageHeight = Math.ceil(paper.width * area.h / area.w);
+  const imageHeight = paper.height - footerHeight;
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
   const geometryRef = useRef({ paper, size });
@@ -42,7 +46,7 @@ export function StageOverview({ data, catalog, name, onClose }: {
     if (!el || !caption) return;
     const observer = new ResizeObserver(() => {
       setSize({ width: Math.max(1, Math.floor(el.clientWidth)), height: Math.max(1, Math.floor(el.clientHeight)) });
-      setFooterHeight(Math.ceil(caption.getBoundingClientRect().height / viewRef.current.scale));
+      setFooterHeight(caption.offsetHeight);
     });
     observer.observe(el); observer.observe(caption);
     return () => observer.disconnect();
@@ -59,7 +63,7 @@ export function StageOverview({ data, catalog, name, onClose }: {
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const rect = el.getBoundingClientRect();
-      zoom(Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002)), { x: event.clientX - rect.left, y: event.clientY - rect.top });
+      zoom(Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002)), overviewPoint({ x: event.clientX, y: event.clientY }, rect, geometryRef.current.size, orientationRef.current));
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -67,7 +71,7 @@ export function StageOverview({ data, catalog, name, onClose }: {
 
   const point = (event: ReactPointerEvent<HTMLDivElement>): Point => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return overviewPoint({ x: event.clientX, y: event.clientY }, rect, geometryRef.current.size, orientationRef.current);
   };
   const beginGesture = () => {
     const points = [...pointers.current.values()];
@@ -81,12 +85,13 @@ export function StageOverview({ data, catalog, name, onClose }: {
     beginGesture();
   };
 
-  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen>
+  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen rotated={initialLandscape}>
     <div className="overview-tools" aria-label="전체 보기 확대 도구">
       <button aria-label="전체 보기 축소" disabled={view.scale <= 1} onClick={() => zoom(1 / 1.25)}><Icon name="zoomOut" size={17}/>축소</button>
       <span className="overview-zoom" role="status" aria-label="전체 보기 배율">{Math.round(view.scale * 100)}%</span>
       <button aria-label="전체 보기 확대" disabled={view.scale >= OVERVIEW_MAX_ZOOM} onClick={() => zoom(1.25)}><Icon name="zoomIn" size={17}/>확대</button>
       <button onClick={reset} aria-label="전체 보기 화면 맞춤"><Icon name="fit" size={17}/>맞춤</button>
+      {initialLandscape && <button onClick={followDevice}>세로 보기</button>}
       <small>보기 전용 · 확대 후 끌어 이동 · 두 손가락으로 확대·축소</small>
     </div>
     <div ref={container} className="overview-stage" data-testid="overview-stage" aria-label="확대하거나 이동해서 보는 무대 배치도"

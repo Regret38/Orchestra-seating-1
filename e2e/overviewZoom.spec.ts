@@ -19,17 +19,19 @@ async function open(page: Page) {
   return before;
 }
 async function attached(page: Page) {
-  const canvas = (await page.getByTestId('overview-stage').locator('canvas').boundingBox())!;
-  const caption = (await page.locator('.overview-footer').boundingBox())!;
-  expect(Math.abs(caption.y - canvas.y - canvas.height)).toBeLessThan(2);
-  expect(Math.abs(caption.width - canvas.width)).toBeLessThan(2);
+  const sizes = await page.locator('.overview-footer').evaluate((footer: HTMLElement) => {
+    const image = footer.previousElementSibling as HTMLElement;
+    return { top: footer.offsetTop, width: footer.offsetWidth, imageHeight: image.offsetHeight, imageWidth: image.offsetWidth };
+  });
+  expect(Math.abs(sizes.top - sizes.imageHeight)).toBeLessThan(2);
+  expect(Math.abs(sizes.width - sizes.imageWidth)).toBeLessThan(2);
 }
 
 test('확대·축소·맞춤 버튼과 무대 사진 바로 아래의 작은 수량 표시', async ({ page }) => {
   const before = await open(page);
   const modal = page.getByRole('dialog', { name: /^무대 전체 보기/ });
   await attached(page);
-  expect((await page.locator('.overview-footer').boundingBox())!.height).toBeLessThan(70);
+  expect(await page.locator('.overview-footer').evaluate((el: HTMLElement) => el.offsetHeight)).toBeLessThan(70);
   await expect(modal.getByTestId('overview-stands')).toHaveText('35개');
   await expect(modal.getByTestId('overview-chairs')).toHaveText('46개');
   await expect(page.getByRole('button', { name: '전체 보기 축소', exact: true })).toBeDisabled();

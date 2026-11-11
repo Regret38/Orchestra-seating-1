@@ -112,6 +112,7 @@ export function Modal({
   footer,
   wide,
   fullscreen,
+  rotated,
 }: {
   title: string;
   children: ReactNode;
@@ -119,6 +120,7 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
   fullscreen?: boolean;
+  rotated?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -150,7 +152,7 @@ export function Modal({
   }, [fullscreen]);
   return (
     <div className={`modal-backdrop ${fullscreen ? 'fullscreen-backdrop' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''} ${fullscreen ? 'modal-fullscreen' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={`modal ${wide ? 'modal-wide' : ''} ${fullscreen ? 'modal-fullscreen' : ''} ${rotated ? 'modal-start-landscape' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="modal-header">
           <h2>{title}</h2>
           {onClose && (
