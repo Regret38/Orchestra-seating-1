@@ -4,6 +4,7 @@ import { useApp } from './AppContext';
 import { canEdit, ROLE_LABELS, SET_KINDS, type LayoutKind, type LayoutRecord, type SetKind, type StageItem } from '../domain/types';
 import { friendlyError } from '../data/repository';
 import { addItem, cloneLayoutData, duplicateItem, makeItem, removeItem, setSpares, updateItem, flipStage } from '../domain/layoutOps';
+import { copyDateName } from '../domain/copyName';
 import { computeCounts } from '../domain/counting';
 import { LABEL_POSITIONS, LABEL_POSITION_NAMES, LABEL_OFFSET_LIMIT } from '../domain/labelPlacement';
 import { findSpawnPosition } from '../domain/placement';
@@ -125,7 +126,7 @@ export function App() {
 
   async function copyAs(kind: LayoutKind) {
     if (!app.team || !ed.meta || !editable || saving) return;
-    const name = window.prompt(kind === 'template' ? '템플릿 이름' : '새 일정 이름', `${ed.meta.name} ${kind === 'template' ? '기본 배치' : '사본'}`);
+    const name = window.prompt(kind === 'template' ? '템플릿 이름' : '새 일정 이름', kind === 'template' ? `${ed.meta.name} 기본 배치` : copyDateName());
     if (!name?.trim()) return;
     if (name.trim().length > 100) { setNotice('이름은 100자 이하여야 합니다.'); return; }
     await task(async () => {
