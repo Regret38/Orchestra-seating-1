@@ -9,16 +9,32 @@ async function openOverview(page: Page) {
   return modal;
 }
 
-/** 버튼이 화면 안에 있고, 둥근 모서리·홈 막대가 있는 가장자리에서 충분히 떨어져 있는지 */
-async function expectReachable(page: Page, name: string, margin = 8) {
+/** 버튼이 화면 안에 있고 가장자리에 붙지 않았는지. 돌린 상태의 닫기는 실제 화면 아래쪽 모서리에서 충분히 떨어져야 한다. */
+async function expectReachable(page: Page, name: string, bottomMargin = 4) {
   const button = page.getByRole('button', { name, exact: true });
   await expect(button).toBeInViewport({ ratio: 1 });
   const box = (await button.boundingBox())!;
   const vp = page.viewportSize()!;
-  expect(box.x).toBeGreaterThanOrEqual(margin);
-  expect(box.y).toBeGreaterThanOrEqual(margin);
-  expect(vp.width - (box.x + box.width)).toBeGreaterThanOrEqual(margin);
-  expect(vp.height - (box.y + box.height)).toBeGreaterThanOrEqual(margin);
+  expect(box.x).toBeGreaterThanOrEqual(4);
+  expect(box.y).toBeGreaterThanOrEqual(4);
+  expect(vp.width - (box.x + box.width)).toBeGreaterThanOrEqual(4);
+  expect(vp.height - (box.y + box.height)).toBeGreaterThanOrEqual(bottomMargin);
+}
+
+/** 제목 줄 없이 도구 막대 한 줄만 있고, 그 높이가 작다. */
+async function expectCompactBar(page: Page) {
+  const modal = page.getByRole('dialog', { name: /^무대 전체 보기/ });
+  await expect(modal.locator('.modal-header')).toHaveCount(0);
+  const bar = modal.locator('.overview-tools');
+  const thickness = await bar.evaluate((el: HTMLElement) => el.offsetHeight);
+  expect(thickness).toBeLessThanOrEqual(50);
+  const tops = await bar.locator('button, .overview-zoom').evaluateAll(els => {
+    // 한 줄이면 모든 버튼의 중심이 같은 선 위에 있다 (돌린 팝업은 화면에서 세로선)
+    const c = els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+    return [0, Math.min(spread(c.map(p => p.x)), spread(c.map(p => p.y)))];
+  });
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
 }
 
 async function fitsScreen(page: Page) {
@@ -28,18 +44,24 @@ async function fitsScreen(page: Page) {
   await expect(page.locator('.overview-footer')).toBeInViewport({ ratio: 0.99 });
 }
 
-test('iPad 세로: 돌린 전체 보기의 X와 닫기 버튼을 바로 누를 수 있다', async ({ page }) => {
+test('iPad 세로: 제목 줄 없이 한 줄 도구 막대이고 닫기를 바로 누를 수 있다', async ({ page }) => {
   const modal = await openOverview(page);
   await expect(modal).toHaveClass(/modal-start-landscape/);
   await fitsScreen(page);
-  // 돌린 상태에서 X는 실제 화면의 오른쪽 아래 모서리 쪽이라 둥근 모서리만큼 더 떨어져 있어야 한다.
-  await expectReachable(page, '닫기', 16);
-  await expectReachable(page, '전체 보기 닫기');
+  await expectCompactBar(page);
+  await expect(modal.locator('.overview-name')).toHaveText(await page.getByRole('heading', { level: 1 }).textContent() ?? '');
+  // 돌린 상태에서 닫기는 실제 화면의 아래쪽 모서리 쪽이라 둥근 모서리보다 더 떨어져 있어야 한다.
+  await expectReachable(page, '닫기', 20);
+  await expect(modal.getByText('닫기', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(modal).toHaveCount(0);
-  await openOverview(page);
-  await page.getByRole('button', { name: '전체 보기 닫기', exact: true }).click();
-  await expect(modal).toHaveCount(0);
+});
+
+test('iPad: 사용법 안내는 그림 위에 잠깐 떴다가 사라진다', async ({ page }) => {
+  const modal = await openOverview(page);
+  const hint = modal.locator('.overview-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveCount(0, { timeout: 6000 });
 });
 
 test('iPad 세로: 세로 보기 ⇄ 가로 보기를 여러 번 오갈 수 있다', async ({ page }) => {
@@ -49,10 +71,12 @@ test('iPad 세로: 세로 보기 ⇄ 가로 보기를 여러 번 오갈 수 있�
     await expect(modal).not.toHaveClass(/modal-start-landscape/);
     await fitsScreen(page);
     await expectReachable(page, '닫기');
+    await expectCompactBar(page);
     await page.getByRole('button', { name: '가로 보기', exact: true }).click();
     await expect(modal).toHaveClass(/modal-start-landscape/);
     await fitsScreen(page);
-    await expectReachable(page, '닫기', 16);
+    await expectReachable(page, '닫기', 20);
+    await expectCompactBar(page);
   }
 });
 

@@ -84,7 +84,7 @@ test('세로 보기 ⇄ 가로 보기 버튼으로 전환하고 다시 열면 �
   await expect(modal).toHaveClass(/modal-start-landscape/);
   await fullFit(page);
   await expect(page.getByRole('button', { name: '닫기', exact: true })).toBeInViewport({ ratio: 1 });
-  await page.getByRole('button', { name: '전체 보기 닫기', exact: true }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(modal).toHaveCount(0);
   await page.getByRole('button', { name: '전체 보기', exact: true }).click();
   await expect(modal).toHaveClass(/modal-start-landscape/);
@@ -99,4 +99,40 @@ test('PC의 세로 창은 원래 창 방향으로 표시하고 사진을 자르�
   await expect(page.getByRole('dialog', { name: /^무대 전체 보기/ })).not.toHaveClass(/modal-start-landscape/);
   await fullFit(page);
   await page.getByRole('button', { name: '닫기', exact: true }).click();
+});
+
+/** 휴대폰에서도 제목 줄 없이 한 줄 도구 막대를 유지하고, 좁은 세로 화면에서는 아이콘만 남긴다. */
+test('휴대폰 전체 보기는 가로·세로 모두 한 줄 도구 막대다', async ({ page, isMobile }) => {
+  test.skip(!isMobile, '휴대폰 도구 막대');
+  await open(page);
+  const modal = page.getByRole('dialog', { name: /^무대 전체 보기/ });
+  const bar = modal.locator('.overview-tools');
+  const oneRow = async () => {
+    await expect(modal.locator('.modal-header')).toHaveCount(0);
+    expect(await bar.evaluate((el: HTMLElement) => el.offsetHeight)).toBeLessThanOrEqual(50);
+    const tops = await bar.locator('button, .overview-zoom').evaluateAll(els => {
+    // 한 줄이면 모든 버튼의 중심이 같은 선 위에 있다 (돌린 팝업은 화면에서 세로선)
+    const c = els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+    return [0, Math.min(spread(c.map(p => p.x)), spread(c.map(p => p.y)))];
+  });
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
+    for (const name of ['전체 보기 축소', '전체 보기 확대', '전체 보기 화면 맞춤', '닫기']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  // 세로로 든 휴대폰: 가로로 돌린 팝업
+  await expect(modal).toHaveClass(/modal-start-landscape/);
+  await oneRow();
+  await expect(modal.locator('.overview-name')).toBeVisible();
+  await fullFit(page);
+  // 세로 보기: 폭이 좁아 글자 없이 아이콘만
+  await page.getByRole('button', { name: '세로 보기', exact: true }).click();
+  await oneRow();
+  await expect(bar.getByText('닫기', { exact: true })).toBeHidden();
+  await fullFit(page);
+  // 실제로 가로로 돌린 휴대폰 (높이가 낮은 화면)
+  await page.setViewportSize({ width: 915, height: 412 });
+  await oneRow();
+  await fullFit(page);
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(modal).toHaveCount(0);
 });

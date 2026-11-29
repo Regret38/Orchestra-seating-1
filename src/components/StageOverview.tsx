@@ -32,6 +32,9 @@ export function StageOverview({ data, catalog, name, onClose }: {
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture | null>(null);
   const counts = useMemo(() => computeCounts(data.items, data.spares, catalog), [data, catalog]);
+  // 사용법 안내는 처음 열 때 그림 위에 잠깐만 띄우고, 도구 줄 공간은 쓰지 않는다.
+  const [hint, setHint] = useState(true);
+  useEffect(() => { const t = window.setTimeout(() => setHint(false), 3500); return () => window.clearTimeout(t); }, []);
 
   const updateView = (next: View) => { viewRef.current = next; setView(next); };
   const reset = () => {
@@ -85,20 +88,25 @@ export function StageOverview({ data, catalog, name, onClose }: {
     beginGesture();
   };
 
-  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen rotated={orientation.rotated}>
+  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen bare rotated={orientation.rotated}>
     <div className="overview-tools" aria-label="전체 보기 확대 도구">
-      <button aria-label="전체 보기 축소" disabled={view.scale <= 1} onClick={() => zoom(1 / 1.25)}><Icon name="zoomOut" size={17}/>축소</button>
-      <span className="overview-zoom" role="status" aria-label="전체 보기 배율">{Math.round(view.scale * 100)}%</span>
-      <button aria-label="전체 보기 확대" disabled={view.scale >= OVERVIEW_MAX_ZOOM} onClick={() => zoom(1.25)}><Icon name="zoomIn" size={17}/>확대</button>
-      <button onClick={reset} aria-label="전체 보기 화면 맞춤"><Icon name="fit" size={17}/>맞춤</button>
-      {orientation.canToggle && <button onClick={orientation.toggle} aria-label={orientation.showsLandscape ? '세로 보기' : '가로 보기'}><Icon name="rotR" size={17}/>{orientation.showsLandscape ? '세로 보기' : '가로 보기'}</button>}
-      <button className="overview-close" onClick={onClose} aria-label="전체 보기 닫기"><Icon name="close" size={17}/>닫기</button>
-      <small>보기 전용 · 확대 후 끌어 이동 · 두 손가락으로 확대·축소</small>
+      <strong className="overview-name" title={name}>{name}</strong>
+      <div className="overview-zoom-group">
+        <button aria-label="전체 보기 축소" disabled={view.scale <= 1} onClick={() => zoom(1 / 1.25)}><Icon name="zoomOut" size={17}/><span>축소</span></button>
+        <span className="overview-zoom" role="status" aria-label="전체 보기 배율">{Math.round(view.scale * 100)}%</span>
+        <button aria-label="전체 보기 확대" disabled={view.scale >= OVERVIEW_MAX_ZOOM} onClick={() => zoom(1.25)}><Icon name="zoomIn" size={17}/><span>확대</span></button>
+        <button onClick={reset} aria-label="전체 보기 화면 맞춤"><Icon name="fit" size={17}/><span>맞춤</span></button>
+      </div>
+      <div className="overview-end-group">
+        {orientation.canToggle && <button onClick={orientation.toggle} aria-label={orientation.showsLandscape ? '세로 보기' : '가로 보기'}><Icon name="rotR" size={17}/><span>{orientation.showsLandscape ? '세로 보기' : '가로 보기'}</span><b className="overview-short">{orientation.showsLandscape ? '세로' : '가로'}</b></button>}
+        <button className="overview-close" onClick={onClose} aria-label="닫기"><Icon name="close" size={17}/><span>닫기</span></button>
+      </div>
     </div>
     <div ref={container} className="overview-stage" data-testid="overview-stage" aria-label="확대하거나 이동해서 보는 무대 배치도"
       onPointerDown={event => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         event.preventDefault();
+        setHint(false);
         pointers.current.set(event.pointerId, point(event));
         event.currentTarget.setPointerCapture(event.pointerId);
         beginGesture();
@@ -122,6 +130,7 @@ export function StageOverview({ data, catalog, name, onClose }: {
       onLostPointerCapture={event => { if (pointers.current.delete(event.pointerId)) beginGesture(); }}
       onDoubleClick={reset}
     >
+      {hint && <div className="overview-hint" aria-hidden="true">보기 전용 · 끌어서 이동 · {orientation.canToggle ? '두 손가락으로' : '휠로'} 확대·축소</div>}
       <div className="overview-paper" style={{ width: paper.width, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
         <StaticStage data={data} catalog={catalog} width={paper.width} height={imageHeight} resolutionScale={view.scale}/>
         <footer ref={footer} className="overview-footer">

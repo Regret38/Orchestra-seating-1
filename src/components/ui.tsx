@@ -113,6 +113,7 @@ export function Modal({
   wide,
   fullscreen,
   rotated,
+  bare,
 }: {
   title: string;
   children: ReactNode;
@@ -121,6 +122,8 @@ export function Modal({
   wide?: boolean;
   fullscreen?: boolean;
   rotated?: boolean;
+  /** 제목 줄 없이 본문만 표시 (본문에서 닫기 버튼을 직접 제공해야 함). 제목은 화면 읽기용 이름으로 남는다. */
+  bare?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
@@ -171,14 +174,14 @@ export function Modal({
   return (
     <div ref={backdrop} className={`modal-backdrop ${fullscreen ? 'fullscreen-backdrop' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`modal ${wide ? 'modal-wide' : ''} ${fullscreen ? 'modal-fullscreen' : ''} ${rotated ? 'modal-start-landscape' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} ref={ref} style={rotated && visible ? { width: visible.height, height: visible.width } : undefined}>
-        <div className="modal-header">
+        {!bare && <div className="modal-header">
           <h2>{title}</h2>
           {onClose && (
             <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="닫기">
               <Icon name="close" />
             </button>
           )}
-        </div>
+        </div>}
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}
       </div>
