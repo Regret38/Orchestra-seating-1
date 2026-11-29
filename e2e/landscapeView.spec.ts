@@ -72,14 +72,20 @@ test('가로로 돌린 뒤 세로로 돌아오면 현재 방향에 맞추고 확
   expect(await data(page)).toEqual(before);
 });
 
-test('세로 보기 버튼으로 즉시 전환하고 다시 열면 가로로 시작한다', async ({ page, isMobile }) => {
+test('세로 보기 ⇄ 가로 보기 버튼으로 전환하고 다시 열면 가로로 시작한다', async ({ page, isMobile }) => {
   test.skip(!isMobile, '회전 잠금 환경의 수동 세로 보기');
   await open(page);
   const modal = page.getByRole('dialog', { name: /^무대 전체 보기/ });
   await page.getByRole('button', { name: '세로 보기', exact: true }).click();
   await expect(modal).not.toHaveClass(/modal-start-landscape/);
   await fullFit(page);
-  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  // 세로 보기 후에도 가로 보기로 다시 돌아갈 수 있다.
+  await page.getByRole('button', { name: '가로 보기', exact: true }).click();
+  await expect(modal).toHaveClass(/modal-start-landscape/);
+  await fullFit(page);
+  await expect(page.getByRole('button', { name: '닫기', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: '전체 보기 닫기', exact: true }).click();
+  await expect(modal).toHaveCount(0);
   await page.getByRole('button', { name: '전체 보기', exact: true }).click();
   await expect(modal).toHaveClass(/modal-start-landscape/);
   await fullFit(page);

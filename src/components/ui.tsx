@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SetKind } from '../domain/types';
 
 // ---------------------------------------------------------------------
@@ -123,6 +123,24 @@ export function Modal({
   rotated?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState<{ width: number; height: number } | null>(null);
+  // 90도 돌린 팝업은 dvh/dvw 대신 실제로 보이는 화면 크기를 재서 맞춘다. (iPad Safari에서 가장자리가 밀려 닫기 버튼이 가려지던 문제)
+  useLayoutEffect(() => {
+    const el = backdrop.current;
+    if (!rotated || !el) { setVisible(null); return; }
+    const measure = () => {
+      const vv = window.visualViewport;
+      const width = Math.floor(Math.min(el.clientWidth, vv?.width ?? Infinity));
+      const height = Math.floor(Math.min(el.clientHeight, vv?.height ?? Infinity));
+      if (width > 0 && height > 0) setVisible(v => v && v.width === width && v.height === height ? v : { width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.visualViewport?.removeEventListener('resize', measure); };
+  }, [rotated]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-close)');
@@ -151,8 +169,8 @@ export function Modal({
     return () => { Object.assign(body.style, before); window.scrollTo(0, y); };
   }, [fullscreen]);
   return (
-    <div className={`modal-backdrop ${fullscreen ? 'fullscreen-backdrop' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''} ${fullscreen ? 'modal-fullscreen' : ''} ${rotated ? 'modal-start-landscape' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+    <div ref={backdrop} className={`modal-backdrop ${fullscreen ? 'fullscreen-backdrop' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className={`modal ${wide ? 'modal-wide' : ''} ${fullscreen ? 'modal-fullscreen' : ''} ${rotated ? 'modal-start-landscape' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} ref={ref} style={rotated && visible ? { width: visible.height, height: visible.width } : undefined}>
         <div className="modal-header">
           <h2>{title}</h2>
           {onClose && (

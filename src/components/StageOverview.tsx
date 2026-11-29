@@ -15,9 +15,9 @@ type Gesture = { view: View; center: Point; distance: number };
 export function StageOverview({ data, catalog, name, onClose }: {
   data: LayoutData; catalog: CatalogIndex; name: string; onClose(): void;
 }) {
-  const [initialLandscape, followDevice] = useOverviewOrientation();
-  const orientationRef = useRef(initialLandscape);
-  orientationRef.current = initialLandscape;
+  const orientation = useOverviewOrientation();
+  const orientationRef = useRef(orientation.rotated);
+  orientationRef.current = orientation.rotated;
   const container = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ width: 320, height: 480 });
@@ -85,13 +85,14 @@ export function StageOverview({ data, catalog, name, onClose }: {
     beginGesture();
   };
 
-  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen rotated={initialLandscape}>
+  return <Modal title={`무대 전체 보기 · ${name}`} onClose={onClose} fullscreen rotated={orientation.rotated}>
     <div className="overview-tools" aria-label="전체 보기 확대 도구">
       <button aria-label="전체 보기 축소" disabled={view.scale <= 1} onClick={() => zoom(1 / 1.25)}><Icon name="zoomOut" size={17}/>축소</button>
       <span className="overview-zoom" role="status" aria-label="전체 보기 배율">{Math.round(view.scale * 100)}%</span>
       <button aria-label="전체 보기 확대" disabled={view.scale >= OVERVIEW_MAX_ZOOM} onClick={() => zoom(1.25)}><Icon name="zoomIn" size={17}/>확대</button>
       <button onClick={reset} aria-label="전체 보기 화면 맞춤"><Icon name="fit" size={17}/>맞춤</button>
-      {initialLandscape && <button onClick={followDevice}>세로 보기</button>}
+      {orientation.canToggle && <button onClick={orientation.toggle} aria-label={orientation.showsLandscape ? '세로 보기' : '가로 보기'}><Icon name="rotR" size={17}/>{orientation.showsLandscape ? '세로 보기' : '가로 보기'}</button>}
+      <button className="overview-close" onClick={onClose} aria-label="전체 보기 닫기"><Icon name="close" size={17}/>닫기</button>
       <small>보기 전용 · 확대 후 끌어 이동 · 두 손가락으로 확대·축소</small>
     </div>
     <div ref={container} className="overview-stage" data-testid="overview-stage" aria-label="확대하거나 이동해서 보는 무대 배치도"

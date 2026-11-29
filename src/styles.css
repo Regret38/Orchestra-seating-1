@@ -33,3 +33,5 @@
 
 /* Initial mobile landscape is a popup layout, allowing later native portrait turns. */
 .modal-fullscreen.modal-start-landscape{position:absolute;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:50% 50%}.modal-start-landscape .modal-header{min-height:42px;padding:3px 10px}.modal-start-landscape .overview-tools{padding:3px 10px}.modal-start-landscape .overview-tools>small{flex-basis:auto;margin-left:5px}.modal-start-landscape .overview-tools button{min-height:32px}.modal-start-landscape .overview-paper .overview-footer{padding:3px 8px 4px}
+/* iPad·휴대폰 전체 보기: 돌린 팝업의 닫기 버튼을 둥근 모서리에서 떼고, 도구 줄에도 닫기·가로/세로 전환을 둔다 (2026-11-29) */
+.modal-start-landscape .modal-header{padding:16px 24px 6px 12px}.modal-start-landscape .modal-close{min-width:44px;min-height:40px}.overview-tools .overview-close{color:var(--green)}

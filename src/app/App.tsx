@@ -4,7 +4,7 @@ import { useApp } from './AppContext';
 import { canEdit, ROLE_LABELS, SET_KINDS, type LayoutKind, type LayoutRecord, type SetKind, type StageItem } from '../domain/types';
 import { friendlyError } from '../data/repository';
 import { addItem, cloneLayoutData, duplicateItem, makeItem, removeItem, setSpares, updateItem, flipStage } from '../domain/layoutOps';
-import { copyDateName } from '../domain/copyName';
+import { copyDateName, uniqueName } from '../domain/copyName';
 import { computeCounts } from '../domain/counting';
 import { LABEL_POSITIONS, LABEL_POSITION_NAMES, LABEL_OFFSET_LIMIT } from '../domain/labelPlacement';
 import { findSpawnPosition } from '../domain/placement';
@@ -126,7 +126,13 @@ export function App() {
 
   async function copyAs(kind: LayoutKind) {
     if (!app.team || !ed.meta || !editable || saving) return;
-    const name = window.prompt(kind === 'template' ? '템플릿 이름' : '새 일정 이름', kind === 'template' ? `${ed.meta.name} 기본 배치` : copyDateName());
+    let suggested = `${ed.meta.name} 기본 배치`;
+    if (kind === 'event') {
+      // 같은 날 여러 번 복사해도 이름이 겹치지 않게 번호를 붙인다. 목록을 못 불러오면 날짜만 제안한다.
+      const existing = await app.repo.listLayouts(app.team.id).then(rows => rows.map(r => r.name), () => []);
+      suggested = uniqueName(copyDateName(), existing);
+    }
+    const name = window.prompt(kind === 'template' ? '템플릿 이름' : '새 일정 이름', suggested);
     if (!name?.trim()) return;
     if (name.trim().length > 100) { setNotice('이름은 100자 이하여야 합니다.'); return; }
     await task(async () => {

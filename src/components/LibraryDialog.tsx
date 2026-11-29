@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useApp } from '../app/AppContext';
 import { friendlyError } from '../data/repository';
-import { copyDateName } from '../domain/copyName';
+import { copyDateName, uniqueName } from '../domain/copyName';
 import { cloneLayoutData, createEmptyLayoutData } from '../domain/layoutOps';
 import { canDeleteLayout, canEdit, type LayoutKind, type LayoutRecord, type LayoutSummary } from '../domain/types';
 import { formatDate, formatDateTime, Modal, Spinner } from './ui';
@@ -26,7 +26,7 @@ export function LibraryDialog({ onClose, onOpen, canLeave, onImport, currentId, 
     <div className="library-heading"><h3>저장된 배치 <span className="muted">{rows.length}</span></h3><input aria-label="배치 검색" placeholder="이름으로 검색" value={filter} onChange={e => setFilter(e.target.value)}/></div>
     {loading ? <Spinner/> : <div className="layout-list">{rows.filter(r => r.name.includes(filter)).map(r => <article className="layout-card" key={r.id}><div><span className={`badge ${r.kind}`}>{r.kind === 'template' ? '기본 배치' : '일정'}</span><h3>{r.name}</h3><p>{formatDate(r.eventDate)} · {r.itemCount}세트</p><small className="muted">{isDemo ? '메모리 저장' : '수정'} {formatDateTime(r.updatedAt)}</small></div><div className="button-row"><button className="primary" disabled={busy} onClick={() => { if (canLeave()) void task(async () => { const rec = await repo.getLayout(r.id); if (!rec) throw new Error('배치가 삭제되었거나 접근 권한이 없습니다.'); onOpen(rec); }); }}>열기</button>{canEdit(role) && <button disabled={busy} onClick={() => {
       if (!canLeave()) return;
-      const copyName = window.prompt('복사할 새 일정 이름', copyDateName());
+      const copyName = window.prompt('복사할 새 일정 이름', uniqueName(copyDateName(), rows.map(row => row.name)));
       if (!copyName?.trim()) return;
       if (copyName.trim().length > 100) { setError('이름은 100자 이하여야 합니다.'); return; }
       void task(async () => { const src = await repo.getLayout(r.id); if (!src) throw new Error('원본 배치를 찾을 수 없습니다.'); const copy = await repo.createLayout({ teamId: team!.id, kind: 'event', name: copyName.trim(), eventDate: null, data: cloneLayoutData(src.data), sourceLayoutId: src.id }); onOpen(copy); });
