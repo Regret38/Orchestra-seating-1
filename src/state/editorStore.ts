@@ -29,7 +29,9 @@ export interface EditorState {
   baseline: { data: LayoutData; meta: MetaFields } | null;
   past: LayoutData[];
   future: LayoutData[];
+  /** 하나만 선택했을 때의 ID. 여러 개를 고르면 null (속성 편집·삭제는 하나일 때만) */
   selectedId: string | null;
+  selectedIds: string[];
   gestureStart: LayoutData | null;
   saveStatus: SaveStatus;
   saveError: string | null;
@@ -48,6 +50,7 @@ export interface EditorState {
   undo(): void;
   redo(): void;
   select(id: string | null): void;
+  selectMany(ids: readonly string[]): void;
 
   markSaving(): void;
   markSaved(record: LayoutRecord, sent: { data: LayoutData; meta: MetaFields }): void;
@@ -75,6 +78,14 @@ function recordToMeta(r: LayoutRecord): LayoutMeta {
   };
 }
 
+function selection(ids: readonly string[]): Pick<EditorState, 'selectedId' | 'selectedIds'> {
+  const unique = [...new Set(ids)];
+  return { selectedIds: unique, selectedId: unique.length === 1 ? unique[0] : null };
+}
+const only = (id: string | null) => selection(id ? [id] : []);
+/** 실행 취소 등으로 사라진 세트는 선택에서 뺀다 */
+const keepExisting = (ids: readonly string[], data: LayoutData) => selection(ids.filter((id) => data.items.some((i) => i.id === id)));
+
 const initial = {
   meta: null,
   data: createEmptyLayoutData(),
@@ -82,6 +93,7 @@ const initial = {
   past: [],
   future: [],
   selectedId: null,
+  selectedIds: [] as string[],
   gestureStart: null,
   saveStatus: 'idle' as SaveStatus,
   saveError: null,
@@ -113,14 +125,14 @@ export const useEditor = create<EditorState>()((set, get) => ({
     const s = get();
     const next = fn(s.data);
     if (next === s.data) {
-      if (select !== undefined) set({ selectedId: select });
+      if (select !== undefined) set(only(select));
       return;
     }
     set({
       data: next,
       past: [...s.past, s.data].slice(-HISTORY_LIMIT),
       future: [],
-      ...(select !== undefined ? { selectedId: select } : {}),
+      ...(select !== undefined ? only(select) : {}),
     });
   },
   beginGesture() {
@@ -146,7 +158,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
       data: prev,
       past: s.past.slice(0, -1),
       future: [s.data, ...s.future].slice(0, HISTORY_LIMIT),
-      selectedId: prev.items.some((i) => i.id === s.selectedId) ? s.selectedId : null,
+      ...keepExisting(s.selectedIds, prev),
     });
   },
   redo() {
@@ -157,11 +169,14 @@ export const useEditor = create<EditorState>()((set, get) => ({
       data: next,
       past: [...s.past, s.data].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
-      selectedId: next.items.some((i) => i.id === s.selectedId) ? s.selectedId : null,
+      ...keepExisting(s.selectedIds, next),
     });
   },
   select(id) {
-    set({ selectedId: id });
+    set(only(id));
+  },
+  selectMany(ids) {
+    set(selection(ids));
   },
 
   markSaving() {

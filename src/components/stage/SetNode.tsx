@@ -3,7 +3,7 @@ import type Konva from 'konva';
 import { getSetGeometry } from '../../domain/sets';
 import { tint, type ResolvedLabel } from '../../domain/labels';
 import type { StageItem } from '../../domain/types';
-import { labelCenter, LABEL_OFFSET_LIMIT } from '../../domain/labelPlacement';
+import { labelCenter } from '../../domain/labelPlacement';
 
 export const STAGE_FONT = "'Noto Sans KR Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
 
@@ -19,20 +19,17 @@ export interface SetNodeProps {
   item: StageItem;
   label: ResolvedLabel;
   selected?: boolean;
-  draggable?: boolean;
   /** 화면 배율 (선택 표시·손잡이를 화면 기준 일정 크기로 그리기 위함) */
   scale: number;
   labelFontSize: number;
-  dragBoundFunc?: (pos: Konva.Vector2d) => Konva.Vector2d;
   onMouseDown?: (e: Konva.KonvaEventObject<MouseEvent>) => void;
   onTap?: (e: Konva.KonvaEventObject<Event>) => void;
-  onDragStart?: (e: Konva.KonvaEventObject<DragEvent>) => void;
-  onDragEnd?: (e: Konva.KonvaEventObject<DragEvent>) => void;
+  onTouchStart?: (e: Konva.KonvaEventObject<TouchEvent>) => void;
   onRotateHandleDown?: (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => void;
   showRotateHandle?: boolean;
   labelMoveMode?: boolean;
-  onLabelSelect?: () => void;
-  onLabelMoveEnd?: (x: number, y: number) => void;
+  /** 이름표 이동 모드에서 이름표를 눌렀을 때. origin 은 세트 중심 기준 이름표 중심 */
+  onLabelPress?: (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>, origin: { x: number; y: number }) => void;
 }
 
 /**
@@ -65,12 +62,9 @@ export function SetNode(props: SetNodeProps) {
       id={item.id}
       x={item.x}
       y={item.y}
-      draggable={props.draggable}
-      dragBoundFunc={props.dragBoundFunc}
       onMouseDown={props.onMouseDown}
       onTap={props.onTap}
-      onDragStart={props.onDragStart}
-      onDragEnd={props.onDragEnd}
+      onTouchStart={props.onTouchStart}
     >
       <Group rotation={item.rotation}>
         {g.object && <Rect x={g.object.x} y={g.object.y} width={g.object.w} height={g.object.h} fill="#e7e5e4" stroke="#78716c" strokeWidth={2} dash={[8, 5]} cornerRadius={5}/>}
@@ -181,16 +175,8 @@ export function SetNode(props: SetNodeProps) {
 
       {/* 이름표: 회전하지 않음 */}
       <Group name="set-label" x={labelAt.x - boxW / 2} y={labelAt.y - boxH / 2}
-        draggable={!!props.labelMoveMode}
-        onMouseDown={e => { if (props.labelMoveMode) { e.cancelBubble = true; props.onLabelSelect?.(); } }}
-        onTouchStart={e => { if (props.labelMoveMode) { e.cancelBubble = true; props.onLabelSelect?.(); } }}
-        onDragStart={e => { if (props.labelMoveMode) e.cancelBubble = true; }}
-        onDragEnd={e => {
-          if (!props.labelMoveMode) return;
-          e.cancelBubble = true;
-          const clamp = (n: number) => Math.max(-LABEL_OFFSET_LIMIT, Math.min(LABEL_OFFSET_LIMIT, Math.round(n)));
-          props.onLabelMoveEnd?.(clamp(e.target.x() + boxW / 2), clamp(e.target.y() + boxH / 2));
-        }}
+        onMouseDown={e => { if (props.labelMoveMode) props.onLabelPress?.(e, labelAt); }}
+        onTouchStart={e => { if (props.labelMoveMode) props.onLabelPress?.(e, labelAt); }}
       >
         <Rect
           width={boxW}

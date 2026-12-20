@@ -108,3 +108,26 @@ test('iPad: 열어 둔 채 기기를 돌리면 기기 방향을 따른다', asyn
   await fitsScreen(page);
   await expectReachable(page, '닫기');
 });
+
+test('iPad: 탭으로 여러 개를 골라 한 줄로 맞춘다', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('(예시)');
+  const read = () => page.evaluate(async () => {
+    const ed = (await import('/src/state/editorStore.ts' as string)).useEditor.getState();
+    const { view } = (await import('/src/state/viewStore.ts' as string)).useView.getState();
+    const r = document.querySelector('[data-testid=stage]')!.getBoundingClientRect();
+    return (ed.data.items as { x: number; y: number }[]).map(i => ({ x: i.x, y: i.y, sx: r.x + view.x + i.x * view.scale, sy: r.y + view.y + i.y * view.scale }));
+  });
+  await page.evaluate(async () => {
+    const { useEditor } = await import('/src/state/editorStore.ts' as string);
+    const { useView } = await import('/src/state/viewStore.ts' as string);
+    useEditor.getState().commit((d: object) => ({ ...d, items: [[200, 200], [700, 300], [1300, 400]].map(([x, y], i) => ({ id: `t${i}`, kind: 'chair_only', x, y, rotation: 0, instrumentId: null, partId: null })) }), null);
+    const d = useEditor.getState().data;
+    useView.getState().fitTo(d.items, d.stage);
+  });
+  await page.getByRole('button', { name: '여러 개 선택', exact: true }).click();
+  await page.getByTestId('stage').scrollIntoViewIfNeeded();
+  for (const i of [0, 1, 2]) { const p = (await read())[i]; await page.touchscreen.tap(p.sx, p.sy); await expect(page.locator('.align-bar strong')).toHaveText(`${i + 1}개 선택`); }
+  await page.getByRole('button', { name: '가로 한 줄' }).tap();
+  expect((await read()).map(p => [p.x, p.y])).toEqual([[200, 300], [700, 300], [1300, 300]]);
+});
